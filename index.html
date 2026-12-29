@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MochiPic — Khung Ảnh Photobooth, Watermark &amp; Đổi Đuôi Ảnh</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">✿</span>
+        <div>
+          <h1>MochiPic</h1>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="Chọn chức năng">
+      <button
+        type="button"
+        class="tab-btn active"
+        id="tab-frame-btn"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-frame"
+      >
+        Tạo khung &amp; Watermark
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        id="tab-convert-btn"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-convert"
+      >
+        Đổi đuôi ảnh
+      </button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: TẠO KHUNG & WATERMARK -->
+      <section
+        id="panel-frame"
+        class="tab-panel active"
+        role="tabpanel"
+        aria-labelledby="tab-frame-btn"
+      >
+        <div class="card card-workspace">
+          <div class="pc-workspace-grid">
+            <!-- CỘT TRÁI (STICKY TRÊN PC): Xem trước cỡ lớn + zoom + nút hành động -->
+            <div class="workspace-preview-col">
+              <div class="preview-box">
+                <div class="stage-toolbar">
+                  <div class="zoom-toolbar" aria-label="Phóng to thu nhỏ khung xem trước">
+                    <button type="button" class="zoom-btn" id="frame-zoom-out" aria-label="Thu nhỏ">−</button>
+                    <span class="zoom-label" id="frame-zoom-label">Vừa khung</span>
+                    <button type="button" class="zoom-btn" id="frame-zoom-in" aria-label="Phóng to">+</button>
+                    <button type="button" class="zoom-reset-btn" id="frame-zoom-reset">Vừa khung</button>
+                  </div>
+
+                  <div class="tool-toggle" role="group" aria-label="Chế độ kéo chuột">
+                    <button type="button" class="tool-btn active" id="tool-edit-btn">Chỉnh ảnh</button>
+                    <button type="button" class="tool-btn" id="tool-pan-btn">Kéo khung</button>
+                  </div>
+                </div>
+
+                <div class="preview-stage" id="frame-preview-stage">
+                  <canvas id="frame-canvas" aria-label="Khung thiết kế ảnh trực tiếp"></canvas>
+                </div>
+                <div class="info-pill" id="frame-meta"></div>
+              </div>
+
+              <div class="action-row action-row-top">
+                <button type="button" class="btn-secondary" id="frame-reset-btn">Làm lại khung</button>
+                <button type="button" class="btn-primary" id="frame-download-btn">Tải ảnh PNG</button>
+              </div>
+            </div>
+
+            <!-- CỘT PHẢI: Thư viện chọn khung + 4 mục chỉnh -->
+            <div class="workspace-controls-col">
+              <details class="tpl-drawer" open>
+                <summary class="tpl-drawer-summary">
+                  <span class="tpl-summary-left">
+                    <span>Chọn mẫu khung</span>
+                    <span class="acc-sub" id="template-count-hint">13 mẫu</span>
+                  </span>
+                  <button type="button" class="tpl-expand-btn" id="open-tpl-modal-btn" title="Mở rộng toàn màn hình">Mở rộng</button>
+                </summary>
+                <div class="tpl-drawer-body">
+                  <input type="file" id="custom-frame-input" accept="image/png,image/jpeg,image/webp" hidden>
+
+                  <div class="tpl-toolbar-row">
+                    <input
+                      type="search"
+                      id="template-search"
+                      class="text-input tpl-search-input"
+                      placeholder="Tìm tên khung..."
+                      autocomplete="off"
+                      aria-label="Tìm tên khung"
+                    >
+                  </div>
+
+                  <div class="cat-pills" id="template-cat-filter" role="tablist" aria-label="Lọc nhóm khung">
+                    <button type="button" class="cat-pill active" data-cat="all">Tất cả</button>
+                    <button type="button" class="cat-pill" data-cat="single">Ảnh đơn</button>
+                    <button type="button" class="cat-pill" data-cat="strip4">Dải 4 ô</button>
+                    <button type="button" class="cat-pill" data-cat="grid">Lưới nhiều ô</button>
+                    <button type="button" class="cat-pill" data-cat="custom">Khung riêng</button>
+                  </div>
+
+                  <div class="template-grid" id="template-menu" role="radiogroup" aria-label="Danh sách mẫu khung">
+                    <!-- Ô tải lên khung riêng -->
+                    <button type="button" class="tpl-card tpl-upload-card" id="upload-custom-frame-btn" data-cat="custom" data-search="tải lên khung riêng của bạn custom upload png jpg">
+                      <span class="tpl-thumb-wrap tpl-upload-icon-wrap" aria-hidden="true">
+                        <span class="tpl-upload-plus">+</span>
+                      </span>
+                      <span class="tpl-name">Tải lên khung riêng</span>
+                      <span class="tpl-badge">PNG / JPG</span>
+                    </button>
+
+                    <!-- Khung riêng đã tải lên (ẩn cho đến khi user chọn file) -->
+                    <button type="button" class="tpl-card hidden" id="custom-frame-card" data-template="custom_frame" data-cat="custom" data-search="khung riêng của bạn custom" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img id="custom-frame-thumb-img" class="tpl-thumb-img" alt="Khung riêng của bạn">
+                      </span>
+                      <span class="tpl-name" id="custom-frame-card-name">Khung riêng</span>
+                      <span class="tpl-badge">Tự tải</span>
+                    </button>
+
+                    <!-- 3 mẫu cơ bản vẽ trực tiếp bằng code (không có file trong frames/) -->
+                    <button type="button" class="tpl-card active" data-template="single" data-cat="single" data-search="ảnh đơn polaroid basic 1 ảnh" aria-pressed="true">
+                      <span class="tpl-thumb-wrap">
+                        <svg viewBox="0 0 60 72" class="tpl-thumb-svg" aria-hidden="true">
+                          <rect x="4" y="4" width="52" height="64" rx="6" fill="#fffaf4" stroke="#e4d6cc" stroke-width="2"/>
+                          <rect x="10" y="10" width="40" height="44" rx="3" fill="#e9e1dc"/>
+                          <path d="M30 62c-1.5-1.5-4-3.2-4-5.2a2.2 2.2 0 0 1 4-1.2 2.2 2.2 0 0 1 4 1.2c0 2-2.5 3.7-4 5.2Z" fill="#e89cb0"/>
+                        </svg>
+                      </span>
+                      <span class="tpl-name">Ảnh đơn</span>
+                      <span class="tpl-badge">1 ảnh</span>
+                    </button>
+
+                    <!-- 10 mẫu khung thật từ thư mục frames/ (dùng thẻ <img> thật, object-fit: contain) -->
+                    <button type="button" class="tpl-card" data-template="y2k_strip" data-cat="strip4" data-search="photogenic y2k hồng hello kitty 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/y2k.jpg" alt="Khung Photogenic Y2K" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Photogenic</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="polka_2x2" data-cat="grid" data-search="polka dot chấm bi hồng 4 ô 2x2" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/chambi.jpg" alt="Khung Polka Dot" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Polka Dot</span>
+                      <span class="tpl-badge">4 ô 2×2</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="strawberry_strip" data-cat="strip4" data-search="dâu kem strawberry hồng 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/daukem.jpg" alt="Khung Dâu Kem" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Dâu Kem</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="doodle_strip" data-cat="grid" data-search="sketchbook doodle 8 ô xanh hồng" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/sketchbook.jpg" alt="Khung Sketchbook 8 ô" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Sketchbook</span>
+                      <span class="tpl-badge">8 ô</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="shin_strip" data-cat="strip4" data-search="shinchan crayon shin hồng 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/shin.jpg" alt="Khung Crayon Shinchan" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Shinchan</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="sweet_strip" data-cat="strip4" data-search="sweet bear memories gấu kem beige 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/sweet.jpg" alt="Khung Sweet Bear" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Sweet Bear</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="ios_strip" data-cat="strip4" data-search="ios hello iphone xám 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/ios.jpg" alt="Khung iOS Hello" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">iOS Hello</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="doraemon_strip" data-cat="strip4" data-search="doraemon xanh dương 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/doraemon.jpg" alt="Khung Doraemon" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Doraemon</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="kuromi_strip" data-cat="strip4" data-search="kuromi tím sanrio 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/kuromi.jpg" alt="Khung Kuromi" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Kuromi</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="matcha_strip" data-cat="strip4" data-search="matcha latte hồng trà xanh 4 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <img src="frames/matcha.jpg" alt="Khung Matcha Latte" class="tpl-thumb-img" loading="lazy">
+                      </span>
+                      <span class="tpl-name">Matcha</span>
+                      <span class="tpl-badge">4 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="duo_horizontal" data-cat="grid" data-search="polaroid đôi ngang 2 ảnh" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <svg viewBox="0 0 72 56" class="tpl-thumb-svg" aria-hidden="true">
+                          <rect x="3" y="4" width="66" height="48" rx="5" fill="#fff8f0" stroke="#e4d6cc" stroke-width="1.8"/>
+                          <rect x="8" y="10" width="26" height="28" rx="2" fill="#e9e1dc"/>
+                          <rect x="38" y="10" width="26" height="28" rx="2" fill="#e9e1dc"/>
+                          <line x1="22" y1="45" x2="50" y2="45" stroke="#d9c6bc" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                      </span>
+                      <span class="tpl-name">Polaroid đôi</span>
+                      <span class="tpl-badge">2 ảnh</span>
+                    </button>
+
+                    <button type="button" class="tpl-card" data-template="grid_6" data-cat="grid" data-search="kỷ niệm 6 ô 2x3 tím" aria-pressed="false">
+                      <span class="tpl-thumb-wrap">
+                        <svg viewBox="0 0 56 76" class="tpl-thumb-svg" aria-hidden="true">
+                          <rect x="3" y="2" width="50" height="72" rx="4" fill="#f3effc" stroke="#d6ccef" stroke-width="1.5"/>
+                          <rect x="8" y="10" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                          <rect x="30" y="10" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                          <rect x="8" y="30" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                          <rect x="30" y="30" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                          <rect x="8" y="50" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                          <rect x="30" y="50" width="18" height="16" rx="2" fill="#fff" stroke="#b9aee3" stroke-width="1.2"/>
+                        </svg>
+                      </span>
+                      <span class="tpl-name">Kỷ niệm 6 ô</span>
+                      <span class="tpl-badge">6 ảnh 2×3</span>
+                    </button>
+                  </div>
+
+                  <p class="field-hint tpl-empty-msg hidden" id="tpl-empty-msg">Không tìm thấy mẫu khung phù hợp.</p>
+                </div>
+              </details>
+
+          <!-- Bảng điều khiển tối giản chia 4 mục thu gọn -->
+          <div class="accordion-stack">
+            <details class="acc-item" open>
+              <summary class="acc-summary">1. Ảnh trong khung <span class="acc-sub" id="acc-photo-summary">0/1 ảnh</span></summary>
+              <div class="acc-body">
+                <input type="file" id="slot-file-input" accept="image/*" multiple hidden>
+
+                <div class="mini-actions">
+                  <button type="button" class="btn-mini btn-mini-accent" id="add-photos-btn">Tải ảnh lên</button>
+                  <button type="button" class="btn-mini" id="replace-slot-btn">Đổi ảnh ô đang chọn</button>
+                  <button type="button" class="btn-mini" id="clear-slot-btn">Xóa ảnh ô chọn</button>
+                </div>
+
+                <div class="slot-pills" id="slot-selector" aria-label="Chọn ô ảnh cần chỉnh"></div>
+
+                <div id="single-frame-options" class="sub-block">
+                  <label class="wm-label">Viền khung ảnh đơn</label>
+                  <div class="option-grid-small" id="single-style-group">
+                    <button type="button" class="chip-btn active" data-style="polaroid">Polaroid dịu</button>
+                    <button type="button" class="chip-btn" data-style="pastel">Kẹo pastel</button>
+                    <button type="button" class="chip-btn" data-style="stars">Sao nét mảnh</button>
+                    <button type="button" class="chip-btn" data-style="none">Không khung</button>
+                  </div>
+
+                  <div class="mode-grid" id="frame-mode-group" role="radiogroup" aria-label="Kiểu đặt khung">
+                    <button type="button" class="mode-btn active" data-mode="inner" aria-pressed="true">
+                      <strong>Kiểu 1: Khung đè viền trong</strong>
+                      <span class="mode-sub">Giữ đúng kích thước gốc của ảnh</span>
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="outer" aria-pressed="false">
+                      <strong>Kiểu 2: Khung bao bên ngoài</strong>
+                      <span class="mode-sub">Cộng thêm viền ra ngoài, không co ảnh</span>
+                    </button>
+                  </div>
+
+                  <div class="slider-box">
+                    <div class="slider-header">
+                      <label class="wm-label" for="frame-scale">Độ dày viền khung</label>
+                      <span class="quality-badge" id="frame-scale-value">100%</span>
+                    </div>
+                    <input type="range" id="frame-scale" class="range-input" min="40" max="220" step="5" value="100">
+                  </div>
+                </div>
+
+                <div class="inline-sliders">
+                  <div class="slider-box">
+                    <div class="slider-header">
+                      <label class="wm-label" for="photo-scale">Phóng to / thu nhỏ ảnh ô đang chọn</label>
+                      <span class="quality-badge" id="photo-scale-value">100%</span>
+                    </div>
+                    <input type="range" id="photo-scale" class="range-input" min="40" max="300" step="5" value="100">
+                  </div>
+                  <div class="slider-box slider-box-btn">
+                    <button type="button" class="btn-mini" id="reset-photo-pos-btn">Đặt lại vị trí &amp; cỡ ảnh ô này</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="acc-item">
+              <summary class="acc-summary">2. Chữ trên khung <span class="acc-sub">Tiêu đề &amp; chú thích</span></summary>
+              <div class="acc-body">
+                <div class="wm-options-grid wm-grid-2">
+                  <div class="wm-field">
+                    <label class="wm-label" for="frame-title-top">Chữ phía trên khung</label>
+                    <input type="text" id="frame-title-top" class="text-input" placeholder="Chữ phía trên" maxlength="40" autocomplete="off">
+                  </div>
+                  <div class="wm-field">
+                    <label class="wm-label" for="frame-title-bottom">Chữ phía dưới khung</label>
+                    <input type="text" id="frame-title-bottom" class="text-input" placeholder="Chữ phía dưới" maxlength="48" autocomplete="off">
+                  </div>
+                </div>
+                <div class="wm-options-grid">
+                  <div class="wm-field">
+                    <label class="wm-label" for="frame-text-font">Phông chữ khung</label>
+                    <select id="frame-text-font" class="select-input">
+                      <option value="cursive">Mềm mại (Viết tay)</option>
+                      <option value="sans">Hiện đại (Không chân)</option>
+                      <option value="serif">Cổ điển (Có chân)</option>
+                      <option value="mono">Đánh máy (Mono)</option>
+                    </select>
+                  </div>
+                  <div class="wm-field">
+                    <label class="wm-label" for="frame-text-color">Màu chữ</label>
+                    <div class="color-picker-wrap">
+                      <input type="color" id="frame-text-color" class="color-input" value="#ff77a8">
+                      <span class="color-code" id="frame-text-color-code">#FF77A8</span>
+                    </div>
+                  </div>
+                  <div class="wm-field">
+                    <label class="wm-label" for="frame-text-stroke">Màu viền chữ</label>
+                    <div class="color-picker-wrap">
+                      <input type="color" id="frame-text-stroke" class="color-input" value="#ffffff">
+                      <span class="color-code" id="frame-text-stroke-code">#FFFFFF</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="slider-box">
+                  <div class="slider-header">
+                    <label class="wm-label" for="frame-text-size">Cỡ chữ trên khung</label>
+                    <span class="quality-badge" id="frame-text-size-value">100%</span>
+                  </div>
+                  <input type="range" id="frame-text-size" class="range-input" min="50" max="200" step="5" value="100">
+                </div>
+              </div>
+            </details>
+
+            <details class="acc-item">
+              <summary class="acc-summary">3. Nền &amp; Họa tiết <span class="acc-sub" id="acc-motif-summary">0 họa tiết</span></summary>
+              <div class="acc-body">
+                <div class="wm-options-grid wm-grid-2">
+                  <div class="wm-field">
+                    <label class="wm-label" for="custom-frame-color">Đổi màu nền khung</label>
+                    <div class="color-picker-wrap">
+                      <input type="color" id="custom-frame-color" class="color-input" value="#ffd9ec">
+                      <span class="color-code" id="custom-frame-color-code">#FFD9EC</span>
+                    </div>
+                  </div>
+                  <div class="wm-field">
+                    <label class="wm-label" for="custom-border-style">Viền quanh ô ảnh</label>
+                    <select id="custom-border-style" class="select-input">
+                      <option value="template">Theo mẫu gốc</option>
+                      <option value="solid">Viền liền mảnh</option>
+                      <option value="dashed">Nét đứt cute</option>
+                      <option value="double">Viền kép</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="swatch-row" aria-label="Màu nền gợi ý">
+                  <button type="button" class="swatch-btn" data-color="#ffd9ec" style="background:#ffd9ec" title="Hồng Y2K"></button>
+                  <button type="button" class="swatch-btn" data-color="#ff9cc2" style="background:#ff9cc2" title="Hồng Polka"></button>
+                  <button type="button" class="swatch-btn" data-color="#fff8f0" style="background:#fff8f0" title="Kem sữa"></button>
+                  <button type="button" class="swatch-btn" data-color="#ece7fb" style="background:#ece7fb" title="Oải hương"></button>
+                  <button type="button" class="swatch-btn" data-color="#d7f0ff" style="background:#d7f0ff" title="Xanh trời"></button>
+                  <button type="button" class="swatch-btn" data-color="#dcf2e6" style="background:#dcf2e6" title="Xanh mint"></button>
+                  <button type="button" class="swatch-btn" data-color="#fff3c8" style="background:#fff3c8" title="Vàng bơ"></button>
+                  <button type="button" class="btn-mini" id="reset-bg-color-btn">Màu gốc mẫu</button>
+                </div>
+
+                <div class="motif-section">
+                  <span class="wm-label">Họa tiết</span>
+                  <div class="motif-grid" id="motif-palette"></div>
+
+                  <div class="sticker-controls">
+                    <div class="slider-box">
+                      <div class="slider-header">
+                        <label class="wm-label" for="sticker-size">Kích thước họa tiết đang chọn</label>
+                        <span class="quality-badge" id="sticker-size-val">72px</span>
+                      </div>
+                      <input type="range" id="sticker-size" class="range-input" min="20" max="240" step="2" value="72">
+                    </div>
+                    <div class="mini-actions">
+                      <button type="button" class="btn-mini" id="delete-sticker-btn" disabled>Xóa họa tiết chọn</button>
+                      <button type="button" class="btn-mini" id="clear-stickers-btn" disabled>Xóa hết</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="acc-item">
+              <summary class="acc-summary">4. Watermark riêng <span class="acc-sub">Chữ hoặc logo PNG</span></summary>
+              <div class="acc-body">
+                <div class="wm-mode-row">
+                  <button type="button" class="btn-mini active" id="wm-type-text-btn">Chữ watermark</button>
+                  <button type="button" class="btn-mini" id="wm-type-logo-btn">Logo / ảnh riêng</button>
+                </div>
+
+                <div id="wm-text-controls">
+                  <input
+                    type="text"
+                    id="watermark-text"
+                    class="text-input"
+                    placeholder="Nhập watermark"
+                    maxlength="48"
+                    autocomplete="off"
+                  >
+                  <div class="wm-options-grid wm-options-spaced">
+                    <div class="wm-field">
+                      <label class="wm-label" for="watermark-font">Phông chữ</label>
+                      <select id="watermark-font" class="select-input">
+                        <option value="sans">Mặc định (Không chân)</option>
+                        <option value="serif">Có chân (Serif)</option>
+                        <option value="cursive">Mềm mại (Viết tay)</option>
+                        <option value="mono">Đánh máy (Mono)</option>
+                      </select>
+                    </div>
+                    <div class="wm-field">
+                      <label class="wm-label" for="watermark-color">Màu chữ</label>
+                      <div class="color-picker-wrap">
+                        <input type="color" id="watermark-color" class="color-input" value="#ffffff">
+                        <span class="color-code" id="watermark-color-code">#FFFFFF</span>
+                      </div>
+                    </div>
+                    <div class="wm-field">
+                      <label class="wm-label" for="watermark-style">Kiểu chữ</label>
+                      <select id="watermark-style" class="select-input">
+                        <option value="shadow">Viền bóng nét</option>
+                        <option value="pill">Nhãn bo góc mờ</option>
+                        <option value="plain">Trơn tối giản</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="wm-logo-controls" class="hidden">
+                  <input type="file" id="wm-logo-input" accept="image/*" hidden>
+                  <div class="mini-actions">
+                    <button type="button" class="btn-mini" id="wm-logo-upload-btn">Chọn ảnh logo / chữ ký</button>
+                    <button type="button" class="btn-mini hidden" id="wm-logo-clear-btn">Gỡ logo</button>
+                  </div>
+                  <p class="field-hint" id="wm-logo-name">Chưa chọn logo</p>
+                </div>
+
+                <div class="inline-sliders">
+                  <div class="slider-box">
+                    <div class="slider-header">
+                      <label class="wm-label" for="watermark-size">Kích cỡ watermark</label>
+                      <span class="quality-badge" id="watermark-size-value">100%</span>
+                    </div>
+                    <input type="range" id="watermark-size" class="range-input" min="40" max="300" step="5" value="100">
+                  </div>
+                  <div class="slider-box">
+                    <div class="slider-header">
+                      <label class="wm-label" for="watermark-opacity">Độ đậm watermark</label>
+                      <span class="quality-badge" id="watermark-opacity-value">92%</span>
+                    </div>
+                    <input type="range" id="watermark-opacity" class="range-input" min="15" max="100" step="5" value="92">
+                  </div>
+                </div>
+
+                <div class="wm-field">
+                  <label class="wm-label" for="watermark-position">Vị trí</label>
+                  <select id="watermark-position" class="select-input">
+                    <option value="bottom-right" selected>Góc dưới phải</option>
+                    <option value="bottom-left">Góc dưới trái</option>
+                    <option value="bottom-center">Giữa đáy</option>
+                    <option value="top-right">Góc trên phải</option>
+                    <option value="top-left">Góc trên trái</option>
+                    <option value="custom">Tự kéo thả tự do</option>
+                  </select>
+                </div>
+              </div>
+            </details>
+          </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ĐỔI ĐUÔI ẢNH -->
+      <section
+        id="panel-convert"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-convert-btn"
+        hidden
+      >
+        <div class="card">
+          <div class="dropzone" id="convert-dropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh cần đổi đuôi">
+            <input type="file" id="convert-file-input" accept="image/*" hidden>
+            <div class="dropzone-icon" aria-hidden="true">🔁</div>
+            <p class="dropzone-title">Chọn ảnh cần đổi đuôi</p>
+            <p class="dropzone-hint">PNG, JPG, WEBP, BMP, ICO, TIFF</p>
+          </div>
+
+          <div id="convert-workspace" class="workspace hidden">
+            <div class="controls-grid">
+              <div class="control-group">
+                <label class="group-label">1. Chọn định dạng muốn đổi</label>
+                <div class="format-grid" id="convert-format-group" role="radiogroup" aria-label="Định dạng đầu ra">
+                  <button type="button" class="chip-btn active" data-format="png" aria-pressed="true">PNG</button>
+                  <button type="button" class="chip-btn" data-format="jpg" aria-pressed="false">JPG</button>
+                  <button type="button" class="chip-btn" data-format="webp" aria-pressed="false">WEBP</button>
+                  <button type="button" class="chip-btn" data-format="bmp" aria-pressed="false">BMP</button>
+                  <button type="button" class="chip-btn" data-format="ico" aria-pressed="false">ICO</button>
+                  <button type="button" class="chip-btn" data-format="tiff" aria-pressed="false">TIFF</button>
+                </div>
+                <p class="field-hint hidden" id="convert-format-note"></p>
+              </div>
+
+              <div class="control-group hidden" id="jpg-quality-wrap">
+                <div class="slider-header">
+                  <label class="group-label" for="jpg-quality">2. Chất lượng JPG</label>
+                  <span class="quality-badge" id="jpg-quality-value">0.95</span>
+                </div>
+                <input
+                  type="range"
+                  id="jpg-quality"
+                  class="range-input"
+                  min="0.50"
+                  max="1.00"
+                  step="0.01"
+                  value="0.95"
+                >
+              </div>
+
+              <div class="stats-grid" aria-live="polite">
+                <div class="stat-card">
+                  <span class="stat-title">Trước khi đổi</span>
+                  <strong class="stat-value" id="convert-before-format">—</strong>
+                  <span class="stat-detail" id="convert-before-size">Dung lượng: —</span>
+                  <span class="stat-detail" id="convert-before-dim">Kích thước: —</span>
+                </div>
+                <div class="stat-card stat-card-after">
+                  <span class="stat-title">Sau khi đổi</span>
+                  <strong class="stat-value" id="convert-after-format">—</strong>
+                  <span class="stat-detail" id="convert-after-size">Dung lượng: —</span>
+                  <span class="stat-detail" id="convert-after-dim">Kích thước: —</span>
+                  <span class="stat-diff" id="convert-diff"></span>
+                </div>
+              </div>
+
+              <div class="preview-box">
+                <div class="zoom-toolbar" aria-label="Phóng to thu nhỏ ảnh xem trước">
+                  <button type="button" class="zoom-btn" id="convert-zoom-out" aria-label="Thu nhỏ">−</button>
+                  <span class="zoom-label" id="convert-zoom-label">Vừa khung</span>
+                  <button type="button" class="zoom-btn" id="convert-zoom-in" aria-label="Phóng to">+</button>
+                  <button type="button" class="zoom-reset-btn" id="convert-zoom-reset">Vừa khung</button>
+                </div>
+                <div class="preview-stage" id="convert-preview-stage">
+                  <img id="convert-preview-img" alt="Xem trước ảnh đã đổi định dạng">
+                </div>
+              </div>
+
+              <div class="action-row">
+                <button type="button" class="btn-secondary" id="convert-reset-btn">Chọn ảnh khác</button>
+                <button type="button" class="btn-primary" id="convert-download-btn">Tải ảnh đã đổi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+  </div>
+
+
+  <!-- MODAL MỞ RỘNG CHỌN MẪU KHUNG -->
+  <div class="tpl-modal hidden" id="tpl-modal" role="dialog" aria-modal="true" aria-labelledby="tpl-modal-title">
+    <div class="tpl-modal-backdrop" id="tpl-modal-backdrop"></div>
+    <div class="tpl-modal-dialog">
+      <div class="tpl-modal-header">
+        <div>
+          <h2 id="tpl-modal-title" class="tpl-modal-title">Thư viện mẫu khung</h2>
+          <p class="tpl-modal-sub" id="tpl-modal-count">13 mẫu</p>
+        </div>
+        <button type="button" class="tpl-modal-close" id="close-tpl-modal-btn" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="tpl-modal-controls">
+        <input
+          type="search"
+          id="tpl-modal-search"
+          class="text-input tpl-search-input"
+          placeholder="Tìm tên khung..."
+          autocomplete="off"
+          aria-label="Tìm tên khung trong modal"
+        >
+        <div class="cat-pills" id="tpl-modal-cat-filter" role="tablist" aria-label="Lọc nhóm khung trong modal">
+          <button type="button" class="cat-pill active" data-cat="all">Tất cả</button>
+          <button type="button" class="cat-pill" data-cat="single">Ảnh đơn</button>
+          <button type="button" class="cat-pill" data-cat="strip4">Dải 4 ô</button>
+          <button type="button" class="cat-pill" data-cat="grid">Lưới nhiều ô</button>
+          <button type="button" class="cat-pill" data-cat="custom">Khung riêng</button>
+        </div>
+      </div>
+
+      <div class="tpl-modal-body">
+        <div class="tpl-modal-grid" id="tpl-modal-grid"></div>
+        <p class="field-hint tpl-empty-msg hidden" id="tpl-modal-empty-msg">Không tìm thấy mẫu khung phù hợp.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
