@@ -89,41 +89,53 @@
     const levels = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3];
     let currentScale = null;
 
-    function apply() {
+    function centerScroll() {
+      requestAnimationFrame(() => {
+        stageEl.scrollLeft = Math.max(0, (stageEl.scrollWidth - stageEl.clientWidth) / 2);
+        stageEl.scrollTop = Math.max(0, (stageEl.scrollHeight - stageEl.clientHeight) / 2);
+      });
+    }
+
+    function apply(shouldCenter = false) {
       const size = getBaseSize();
       if (!size || currentScale === null) {
         stageEl.classList.remove("zoomed");
         targetEl.style.width = "";
         targetEl.style.height = "";
         labelEl.textContent = "Vừa khung";
+        if (shouldCenter) {
+          stageEl.scrollLeft = 0;
+          stageEl.scrollTop = 0;
+        }
         return;
       }
       stageEl.classList.add("zoomed");
       targetEl.style.width = `${Math.max(1, Math.round(size.w * currentScale))}px`;
       targetEl.style.height = `${Math.max(1, Math.round(size.h * currentScale))}px`;
       labelEl.textContent = `${Math.round(currentScale * 100)}%`;
+      if (shouldCenter) centerScroll();
     }
 
     zoomInBtn.addEventListener("click", () => {
       if (currentScale === null) currentScale = 1;
       else currentScale = levels.find((l) => l > currentScale + 0.001) ?? levels[levels.length - 1];
-      apply();
+      apply(true);
     });
     zoomOutBtn.addEventListener("click", () => {
       if (currentScale === null) currentScale = 0.75;
       else currentScale = [...levels].reverse().find((l) => l < currentScale - 0.001) ?? levels[0];
-      apply();
+      apply(true);
     });
     resetBtn.addEventListener("click", () => {
       currentScale = null;
-      apply();
+      apply(true);
     });
 
     return {
-      apply,
+      apply: () => apply(false),
       reset() {
         currentScale = null;
-        apply();
+        apply(true);
       },
     };
   }
@@ -1014,6 +1026,7 @@
   const clearSlotBtn = document.getElementById("clear-slot-btn");
   const batchUploadMsg = document.getElementById("batch-upload-msg");
   const slotSelector = document.getElementById("slot-selector");
+  const slotOrderList = document.getElementById("slot-order-list");
 
   const singleFrameOptions = document.getElementById("single-frame-options");
   const singleStyleGroup = document.getElementById("single-style-group");
@@ -1330,6 +1343,140 @@
     return lum > 0.55 ? "rgba(35, 28, 32, 0.48)" : "rgba(255, 255, 255, 0.65)";
   }
 
+  function triggerCanvasFade() {
+    frameCanvas.classList.remove("canvas-fade-in");
+    void frameCanvas.offsetWidth;
+    frameCanvas.classList.add("canvas-fade-in");
+  }
+
+  let dragSlotIdx = null;
+  function swapSlots(a, b) {
+    const count = TEMPLATES[state.template].slotsCount;
+    if (a === b || a < 0 || b < 0 || a >= count || b >= count) return;
+    const tmp = state.slots[a];
+    state.slots[a] = state.slots[b];
+    state.slots[b] = tmp;
+    if (state.selectedSlot === a) state.selectedSlot = b;
+    else if (state.selectedSlot === b) state.selectedSlot = a;
+    refreshSlotPills();
+    syncPhotoScaleSlider();
+    renderCanvas();
+  }
+
+  function renderSlotOrderList() {
+    const count = TEMPLATES[state.template].slotsCount;
+    if (count <= 1) {
+      slotOrderList.classList.add("hidden");
+      slotOrderList.innerHTML = "";
+      return;
+    }
+    slotOrderList.classList.remove("hidden");
+    slotOrderList.innerHTML = "";
+
+    for (let i = 0; i < count; i++) {
+      const s = state.slots[i];
+      const card = document.createElement("div");
+      card.className = "slot-order-card" + (i === state.selectedSlot ? " active" : "");
+      card.draggable = true;
+      card.dataset.idx = String(i);
+
+      const thumb = document.createElement("div");
+      thumb.className = "slot-order-thumb";
+      const num = document.createElement("span");
+      num.className = "slot-order-num";
+      num.textContent = String(i + 1);
+      thumb.appendChild(num);
+
+      if (s.img) {
+        const cv = document.createElement("canvas");
+        cv.width = 96;
+        cv.height = 72;
+        cv.style.width = "100%";
+        cv.style.height = "100%";
+        cv.style.objectFit = "cover";
+        cv.style.display = "block";
+        const tCtx = cv.getContext("2d");
+        const ir = s.img.naturalWidth / Math.max(1, s.img.naturalHeight);
+        const br = cv.width / cv.height;
+        let dw = cv.width, dh = cv.height;
+        if (ir > br) { dh = cv.height; dw = dh * ir; }
+        else { dw = cv.width; dh = dw / ir; }
+        tCtx.drawImage(s.img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+        thumb.appendChild(cv);
+      } else {
+        const emp = document.createElement("span");
+        emp.className = "slot-order-empty";
+        emp.textContent = "Trống";
+        thumb.appendChild(emp);
+      }
+
+      const arrows = document.createElement("div");
+      arrows.className = "slot-order-arrows";
+      const leftBtn = document.createElement("button");
+      leftBtn.type = "button";
+      leftBtn.className = "slot-arrow-btn";
+      leftBtn.textContent = "←";
+      leftBtn.setAttribute("aria-label", `Chuyển ô ${i + 1} sang trái`);
+      leftBtn.disabled = i === 0;
+      leftBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        swapSlots(i, i - 1);
+      });
+
+      const rightBtn = document.createElement("button");
+      rightBtn.type = "button";
+      rightBtn.className = "slot-arrow-btn";
+      rightBtn.textContent = "→";
+      rightBtn.setAttribute("aria-label", `Chuyển ô ${i + 1} sang phải`);
+      rightBtn.disabled = i === count - 1;
+      rightBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        swapSlots(i, i + 1);
+      });
+
+      arrows.appendChild(leftBtn);
+      arrows.appendChild(rightBtn);
+      card.appendChild(thumb);
+      card.appendChild(arrows);
+
+      card.addEventListener("click", () => {
+        state.selectedSlot = i;
+        syncPhotoScaleSlider();
+        refreshSlotPills();
+        renderCanvas();
+      });
+
+      card.addEventListener("dragstart", (e) => {
+        dragSlotIdx = i;
+        card.classList.add("dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(i));
+        }
+      });
+      card.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (dragSlotIdx !== null && dragSlotIdx !== i) card.classList.add("drag-over");
+      });
+      card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+      card.addEventListener("drop", (e) => {
+        e.preventDefault();
+        card.classList.remove("drag-over");
+        if (dragSlotIdx !== null && dragSlotIdx !== i) {
+          swapSlots(dragSlotIdx, i);
+        }
+        dragSlotIdx = null;
+      });
+      card.addEventListener("dragend", () => {
+        card.classList.remove("dragging");
+        dragSlotIdx = null;
+        slotOrderList.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+      });
+
+      slotOrderList.appendChild(card);
+    }
+  }
+
   function refreshSlotPills() {
     const tpl = TEMPLATES[state.template];
     const count = tpl.slotsCount;
@@ -1356,6 +1503,7 @@
     accPhotoSummary.textContent = `${filled}/${count} ảnh`;
     clearSlotBtn.disabled = !state.slots[state.selectedSlot].img;
     singleFrameOptions.classList.toggle("hidden", state.template !== "single");
+    renderSlotOrderList();
   }
 
   function syncPhotoScaleSlider() {
@@ -1679,6 +1827,7 @@
       }
     }
     renderCanvas();
+    triggerCanvasFade();
   }
 
   /* ---------------- Pointer Drag: Stage Pan vs Edit Elements ---------------- */
@@ -1878,7 +2027,7 @@
         }
       }
     }
-    refreshSlotPills(); syncPhotoScaleSlider(); renderCanvas();
+    refreshSlotPills(); syncPhotoScaleSlider(); renderCanvas(); triggerCanvasFade();
   });
 
   clearSlotBtn.addEventListener("click", () => { state.slots[state.selectedSlot] = createEmptySlot(); refreshSlotPills(); syncPhotoScaleSlider(); renderCanvas(); });
