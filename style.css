@@ -29,7 +29,8 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Quicksand", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-weight: 500;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -68,9 +69,11 @@ body {
 
 .brand h1 {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: "Baloo 2", "Quicksand", sans-serif;
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
 .subtitle {
@@ -602,8 +605,16 @@ summary:focus-visible,
 }
 
 .preview-stage.zoomed {
-  justify-content: flex-start;
-  align-items: flex-start;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.preview-stage.zoomed canvas,
+.preview-stage.zoomed img {
+  margin: auto;
+  flex-shrink: 0;
+  transform-origin: center center;
 }
 
 .preview-stage.pan-mode {
@@ -1228,6 +1239,199 @@ summary:focus-visible,
   .template-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     max-height: 360px;
+  }
+}
+
+
+/* Slot Order Reorder Strip (PC Drag-Drop + Mobile Arrows) */
+.slot-order-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.slot-order-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  cursor: grab;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  user-select: none;
+}
+
+.slot-order-card:active {
+  cursor: grabbing;
+}
+
+.slot-order-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-hover);
+  box-shadow: 0 3px 10px rgba(216, 125, 143, 0.2);
+}
+
+.slot-order-card.drag-over {
+  border-style: dashed;
+  border-color: var(--accent-hover);
+  background: #fdeef2;
+  transform: scale(1.04);
+}
+
+.slot-order-card.dragging {
+  opacity: 0.45;
+}
+
+.slot-order-thumb {
+  position: relative;
+  width: 100%;
+  height: 58px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid #eadfd6;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot-order-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.slot-order-num {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(70, 61, 66, 0.78);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.slot-order-empty {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.slot-order-arrows {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+}
+
+.slot-arrow-btn {
+  flex: 1;
+  height: 26px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.slot-arrow-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-hover);
+}
+
+.slot-arrow-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.slot-arrow-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Gentle UI Animations */
+@keyframes mochiFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-panel.active {
+  animation: mochiFadeIn 0.24s ease;
+}
+
+.canvas-fade-in {
+  animation: mochiFadeIn 0.25s ease;
+}
+
+.tpl-modal:not(.hidden) .tpl-modal-dialog {
+  animation: mochiFadeIn 0.22s ease;
+}
+
+.tpl-modal-title {
+  font-family: "Baloo 2", "Quicksand", sans-serif;
+  font-weight: 700;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-mini,
+.cat-pill,
+.tab-btn,
+.tpl-card,
+.zoom-btn,
+.zoom-reset-btn,
+.tool-btn {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-mini:active:not(:disabled),
+.cat-pill:active,
+.tpl-card:active,
+.zoom-btn:active,
+.zoom-reset-btn:active,
+.tool-btn:active {
+  transform: scale(0.96);
+}
+
+.preview-stage canvas,
+.preview-stage img {
+  transform-origin: center center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel.active,
+  .canvas-fade-in,
+  .tpl-modal:not(.hidden) .tpl-modal-dialog {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
   }
 }
 
