@@ -1012,6 +1012,7 @@
   const addPhotosBtn = document.getElementById("add-photos-btn");
   const replaceSlotBtn = document.getElementById("replace-slot-btn");
   const clearSlotBtn = document.getElementById("clear-slot-btn");
+  const batchUploadMsg = document.getElementById("batch-upload-msg");
   const slotSelector = document.getElementById("slot-selector");
 
   const singleFrameOptions = document.getElementById("single-frame-options");
@@ -1562,7 +1563,7 @@
     drawFrameTexts(frameCtx, outW, outH);
     drawPlacedMotifs(frameCtx, outW, outH, showRings);
     drawWatermark(frameCtx, outW, outH, origW, origH, pad);
-    frameMeta.textContent = !slot.img ? "Tải 1 ảnh vào ô để bắt đầu" : state.singleStyle === "none" ? `Gốc: ${origW} × ${origH} px` : !isOuter ? `Xuất: ${outW} × ${outH} px (đúng kích thước gốc)` : `Gốc: ${origW} × ${origH} px → Xuất: ${outW} × ${outH} px (thêm viền ngoài)`;
+    frameMeta.textContent = !slot.img ? "" : `${outW} × ${outH} px`;
   }
 
   function renderCanvas(showRings = true) {
@@ -1623,10 +1624,7 @@
       drawWatermark(frameCtx, w, h, w, h, { top: 20, right: 20, bottom: 20, left: 20 });
 
       const filledCount = state.slots.slice(0, tpl.slotsCount).filter((s) => s.img).length;
-      const trimTag = state.activeKeyedFrame.trimmed ? " • Đã cắt lề trắng" : "";
-      const modeTag = state.activeKeyedFrame.modeLabel ? ` • ${state.activeKeyedFrame.modeLabel}` : "";
-      const labelSrc = tpl.isCustomFrame ? (state.customFrameFileName || "Khung riêng") : tpl.frameSrc;
-      frameMeta.textContent = `${tpl.name} (${labelSrc}) • ${w} × ${h} px${trimTag}${modeTag} • ${filledCount}/${tpl.slotsCount} ảnh`;
+      frameMeta.textContent = `${tpl.name} • ${w} × ${h} px • ${filledCount}/${tpl.slotsCount}`;
       frameZoom.apply();
       return;
     }
@@ -1765,7 +1763,13 @@
         state.selectedMotifId = null; state.selectedSlot = r.index;
         refreshSlotPills(); syncPhotoScaleSlider();
         const slot = state.slots[r.index];
-        if (!slot.img) { replaceModeForUpload = true; slotFileInput.click(); renderCanvas(); return; }
+        if (!slot.img) {
+          // Do NOT open file picker on pointerdown (prevents accidental opens while scrolling on mobile).
+          // Wait for pointerup to verify it is a real tap (<= 8px move), not a swipe/scroll.
+          drag = { kind: "emptySlotTap", idx: r.index, cx: e.clientX, cy: e.clientY, moved: false };
+          renderCanvas();
+          return;
+        }
         drag = { kind: "slot", idx: r.index, sx: pt.x, sy: pt.y, ox: slot.offX, oy: slot.offY };
         frameCanvas.setPointerCapture(e.pointerId); frameCanvas.classList.add("dragging"); renderCanvas(); return;
       }
@@ -1774,6 +1778,12 @@
 
   frameCanvas.addEventListener("pointermove", (e) => {
     if (!drag || drag.kind === "stagePan") return;
+    if (drag.kind === "emptySlotTap") {
+      if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 8) {
+        drag.moved = true;
+      }
+      return;
+    }
     const pt = getCanvasCoords(e), dx = pt.x - drag.sx, dy = pt.y - drag.sy;
     if (drag.kind === "motif") {
       const m = state.motifs.find((it) => it.id === drag.id);
@@ -1785,8 +1795,28 @@
     else if (drag.kind === "slot") { const s = state.slots[drag.idx]; s.offX = drag.ox + dx; s.offY = drag.oy + dy; renderCanvas(); }
   });
 
+  let lastEmptyTap = { idx: -1, time: 0 };
   const stopEditDrag = (e) => {
     if (!drag || drag.kind === "stagePan") return;
+    if (drag.kind === "emptySlotTap") {
+      const { idx, moved } = drag;
+      drag = null;
+      if (!moved && e.type === "pointerup") {
+        const now = Date.now();
+        state.selectedSlot = idx;
+        refreshSlotPills();
+        syncPhotoScaleSlider();
+        renderCanvas();
+        if (lastEmptyTap.idx === idx && now - lastEmptyTap.time < 350) {
+          lastEmptyTap = { idx: -1, time: 0 };
+          replaceModeForUpload = true;
+          slotFileInput.click();
+        } else {
+          lastEmptyTap = { idx, time: now };
+        }
+      }
+      return;
+    }
     try { frameCanvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     drag = null; frameCanvas.classList.remove("dragging");
   };
@@ -1811,21 +1841,41 @@
   addPhotosBtn.addEventListener("click", () => { replaceModeForUpload = false; slotFileInput.click(); });
   replaceSlotBtn.addEventListener("click", () => { replaceModeForUpload = true; slotFileInput.click(); });
 
+  function showBatchUploadMsg(msg) {
+    batchUploadMsg.textContent = msg || "";
+    batchUploadMsg.classList.toggle("hidden", !msg);
+  }
+
   slotFileInput.addEventListener("change", async () => {
     const files = Array.from(slotFileInput.files || []).filter((f) => f.type.startsWith("image/"));
     slotFileInput.value = "";
     if (!files.length) return;
     const maxSlots = TEMPLATES[state.template].slotsCount;
-    if (replaceModeForUpload || files.length === 1) {
+    showBatchUploadMsg("");
+
+    if (replaceModeForUpload) {
       const img = await loadImageFromFile(files[0]);
       state.slots[state.selectedSlot] = { img, fileName: files[0].name, scale: 1, offX: 0, offY: 0 };
     } else {
-      let ptr = 0;
-      for (let i = 0; i < files.length && ptr < maxSlots; i++) {
-        while (ptr < maxSlots && state.slots[ptr].img) ptr++;
-        const idx = ptr < maxSlots ? ptr : i % maxSlots;
-        state.slots[idx] = { img: await loadImageFromFile(files[i]), fileName: files[i].name, scale: 1, offX: 0, offY: 0 };
-        ptr = idx + 1;
+      const emptyIndices = [];
+      for (let i = 0; i < maxSlots; i++) {
+        if (!state.slots[i].img) emptyIndices.push(i);
+      }
+
+      if (emptyIndices.length === 0) {
+        showBatchUploadMsg(`Các ô đã đầy, bỏ qua ${files.length} ảnh.`);
+      } else {
+        const count = Math.min(files.length, emptyIndices.length);
+        for (let i = 0; i < count; i++) {
+          const idx = emptyIndices[i];
+          const img = await loadImageFromFile(files[i]);
+          state.slots[idx] = { img, fileName: files[i].name, scale: 1, offX: 0, offY: 0 };
+        }
+        state.selectedSlot = emptyIndices[count - 1];
+        const skipped = files.length - count;
+        if (skipped > 0) {
+          showBatchUploadMsg(`Đã xếp ${count} ảnh, bỏ qua ${skipped} ảnh thừa.`);
+        }
       }
     }
     refreshSlotPills(); syncPhotoScaleSlider(); renderCanvas();
@@ -1889,7 +1939,7 @@
     if (!file || !file.type.startsWith("image/")) return;
     state.wmLogoImg = await loadImageFromFile(file); wmLogoName.textContent = `Đang dùng: ${file.name}`; wmLogoClearBtn.classList.remove("hidden"); renderCanvas();
   });
-  wmLogoClearBtn.addEventListener("click", () => { state.wmLogoImg = null; wmLogoName.textContent = "Chưa chọn logo watermark riêng."; wmLogoClearBtn.classList.add("hidden"); renderCanvas(); });
+  wmLogoClearBtn.addEventListener("click", () => { state.wmLogoImg = null; wmLogoName.textContent = "Chưa chọn logo"; wmLogoClearBtn.classList.add("hidden"); renderCanvas(); });
   watermarkInput.addEventListener("input", () => { state.watermark = watermarkInput.value; renderCanvas(); });
   watermarkFontSelect.addEventListener("change", () => { state.wmFont = watermarkFontSelect.value; renderCanvas(); });
   watermarkColorInput.addEventListener("input", () => { state.wmColor = watermarkColorInput.value; watermarkColorCode.textContent = watermarkColorInput.value.toUpperCase(); renderCanvas(); });
@@ -2059,11 +2109,11 @@
     ctx.drawImage(convertState.img, 0, 0, w, h);
     setFormatNote(""); convertDownloadBtn.disabled = true;
     try {
-      if (convertState.format === "bmp") { setFormatNote("Chuẩn BMP 24-bit không nén (file tải về đúng đuôi .bmp)."); finalizeConversionUI(encodeCanvasToBMP(off), "bmp", "BMP", w, h); return; }
-      if (convertState.format === "tiff") { setFormatNote("Chuẩn TIFF 24-bit RGB không nén (file tải về đúng đuôi .tiff)."); finalizeConversionUI(encodeCanvasToTIFF(off), "tiff", "TIFF", w, h); return; }
+      if (convertState.format === "bmp") { setFormatNote(""); finalizeConversionUI(encodeCanvasToBMP(off), "bmp", "BMP", w, h); return; }
+      if (convertState.format === "tiff") { setFormatNote(""); finalizeConversionUI(encodeCanvasToTIFF(off), "tiff", "TIFF", w, h); return; }
       if (convertState.format === "ico") {
         const res = await encodeCanvasToICO(off);
-        setFormatNote(res.width !== w || res.height !== h ? `Chuẩn ICO tối đa 256×256 px nên ảnh đã thu vừa thành ${res.width}×${res.height} px.` : "Chuẩn icon ICO nhúng PNG sắc nét.");
+        setFormatNote(res.width !== w || res.height !== h ? `ICO: ${res.width}×${res.height} px` : "");
         finalizeConversionUI(res.blob, "ico", "ICO", res.width, res.height); return;
       }
       const mimeMap = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
